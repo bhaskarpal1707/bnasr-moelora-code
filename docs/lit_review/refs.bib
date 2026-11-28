@@ -1,0 +1,228 @@
+% refs.bib — grows additively across project steps. Every entry below was
+% checked against a live search in this session UNLESS marked
+% "% TO-VERIFY" (carried from earlier project discussion; re-confirm exact
+% venue/page numbers before camera-ready — do not trust blindly).
+
+% ---------------------------------------------------------------------------
+% Bengali / low-resource ASR resources
+% ---------------------------------------------------------------------------
+@misc{ood_speech,
+  title        = {{OOD-Speech}: A Large {B}engali Speech Recognition Dataset for Out-of-Distribution Benchmarking},
+  author       = {Rakib, Fazle Rabbi and Dip, Souhardya Saha and Alam, Samiul and Tasnim, Nazia and Shihab, Md. Istiak Hossain and Ansary, Md. Nazmuddoha and Hossen, Syed Mobassir and Meghla, Marsia Haque and Mamun, Mamunur and Sadeque, Farig and Chowdhury, Sayma Sultana and Reasat, Tahsin and Sushmit, Asif and Humayun, Ahmed Imtiaz},
+  year         = {2023},
+  eprint       = {2305.09688},
+  archivePrefix= {arXiv},
+  primaryClass = {eess.AS},
+  note         = {1177.94h crowdsourced train / 23.03h manually-annotated 17-source OOD test set (TV drama, audiobook, talk show, Islamic sermons, etc.)}
+}
+
+% TO-VERIFY exact venue/page before camera-ready
+@misc{vistaar_indicwhisper,
+  title        = {Vistaar: Diverse Benchmarks and Training Sets for {I}ndian Language {ASR}},
+  author       = {{AI4Bharat} and Bhogale, Kaushal Santosh and others},
+  year         = {2023},
+  eprint       = {2305.15386},
+  archivePrefix= {arXiv},
+  primaryClass = {eess.AS},
+  note         = {IndicWhisper: Whisper fine-tuned on the Vistaar training set; 12-language benchmark including Bengali.}
+}
+
+@misc{msr86k,
+  title        = {{MSR-86K}: An Evolving, Multilingual Corpus with 86{,}300 Hours of Transcribed Audio for Speech Recognition Research},
+  author       = {Li, Song and You, Yongbin and Wang, Xuezhi and Tian, Zhengkun and Ding, Ke and Wan, Guanglu},
+  year         = {2024},
+  eprint       = {2406.18301},
+  archivePrefix= {arXiv},
+  primaryClass = {eess.AS},
+  booktitle    = {Interspeech 2024},
+  note         = {YouTube-derived multilingual corpus; CTC forced-alignment + LID-based construction pipeline referenced as a template for corpus-construction methodology.}
+}
+
+% ---------------------------------------------------------------------------
+% Gated / Mixture-of-LoRA-Experts precedents for ASR (Section 4 positioning)
+% ---------------------------------------------------------------------------
+@inproceedings{saml_speaker_moe,
+  title        = {{SAML}: Speaker Adaptive Mixture of {LoRA} Experts for End-to-End {ASR}},
+  author       = {Zhao, Qiuming and Sun, Guangzhi and Zhang, Chao and Xu, Mingxing and Zheng, Thomas Fang},
+  year         = {2024},
+  booktitle    = {Interspeech 2024},
+  pages        = {777--781},
+  doi          = {10.21437/Interspeech.2024-1006},
+  eprint       = {2406.19706},
+  archivePrefix= {arXiv},
+  note         = {Gates on SPEAKER identity. 10 LoRA experts (rank 1 Whisper / rank 4 Conformer), jointly trained router+experts, 29.1\%/31.1\% relative WER reduction on quantised models. Our closest architectural precedent; we gate on an unsupervised acoustic-condition embedding instead.}
+}
+
+@misc{camel_codeswitch_moe,
+  title        = {{CAMEL}: Cross-Attention Enhanced Mixture-of-Experts and Language Bias for Code-Switching Speech Recognition},
+  author       = {Wang, He and Wan, Xucheng and Zheng, Naijun and Liu, Kai and Zhou, Huan and Li, Guojian and Xie, Lei},
+  year         = {2024},
+  eprint       = {2412.12760},
+  archivePrefix= {arXiv},
+  primaryClass = {eess.AS},
+  note         = {Gates on LANGUAGE identity via language-wise CTC + an MoE-Adapter fused with cross-attention, plus a language-diarization decoder bias signal; E-Branchformer backbone. NOTE: uses MoE-Adapter modules, not explicitly LoRA-parameterized experts as originally assumed in early project notes -- describe accurately as "language-gated MoE" in prose, not "language-gated LoRA-MoE".}
+}
+
+% TO-VERIFY full author list beyond first author before camera-ready
+@misc{hdmole,
+  title        = {{HDMoLE}: Mixture of {LoRA} Experts with Hierarchical Routing and Dynamic Thresholds for Fine-Tuning {LLM}-based {ASR} Models},
+  author       = {Mu, Bingshen and others},
+  year         = {2024},
+  eprint       = {2409.19878},
+  archivePrefix= {arXiv},
+  primaryClass = {eess.AS},
+  note         = {Gates on ACCENT domain via hierarchical routing + dynamic thresholds, applied to any linear layer of an LLM-based (HuBERT+Baichuan2) ASR model; targets catastrophic-forgetting-free multi-accent adaptation.}
+}
+
+% ---------------------------------------------------------------------------
+% Noise-invariant representation learning (motivates phi^ctr, Section 4.3)
+% ---------------------------------------------------------------------------
+% TO-VERIFY exact venue/page before camera-ready
+@misc{wav2vec_switch,
+  title        = {Wav2vec-Switch: Contrastive Learning from Original-noisy Speech Pairs for Robust Speech Recognition},
+  author       = {Wang, Yiming and Li, Jinyu and Wang, Heming and Qian, Yao and Wang, Chengyi and Wu, Yu},
+  year         = {2022},
+  booktitle    = {ICASSP 2022},
+  note         = {Original/noisy utterance pairs fed jointly through the network, used as mutual contrastive prediction targets -- direct precedent for our phi-ctr same-clip-crop contrastive design (Section 4.3), extended here to genuinely diverse real noise rather than synthetic augmentation.}
+}
+
+% TO-VERIFY exact venue/page before camera-ready
+@misc{irl_noise_invariant,
+  title        = {Learning Noise-Invariant Representations for Robust Speech Recognition},
+  author       = {{Amazon AGI / Alexa AI} and Others},
+  year         = {2020},
+  note         = {Invariant Representation Learning (IRL): penalizes representation mismatch between clean examples and their noised counterparts at chosen layers.}
+}
+
+@misc{subtitle_prompt_ws,
+  title        = {Refining Transcripts With {TV} Subtitles by Prompt-Based Weakly Supervised Training of {ASR}},
+  author       = {Zhao, Xinnian and Van Hamme, Hugo},
+  year         = {2025},
+  eprint       = {2509.04491},
+  archivePrefix= {arXiv},
+  primaryClass = {cs.CL},
+  note         = {EUSIPCO 2025. Reframes subtitles as context-rich PROMPTS for the decoder rather than direct supervision targets; pseudo-transcripts generated by the pretrained model become the primary training target, with a weighted attention mechanism emphasizing relevant subtitle tokens. Directly relevant to this project's earlier (superseded) exploration of training on unverified subtitle labels.}
+}
+
+% TO-VERIFY full author list beyond first two before camera-ready
+@misc{lr_moe,
+  title        = {Language-Routing Mixture of Experts for Multilingual and Code-Switching Speech Recognition},
+  author       = {Ma, Guodong and Du, Binbin and others},
+  year         = {2023},
+  eprint       = {2307.05956},
+  archivePrefix= {arXiv},
+  primaryClass = {eess.AS},
+  note         = {INTERSPEECH 2023. Frame-level (not utterance-level) language routing: a weight-shared frame-wise LID network, trained jointly via an LID-CTC loss, acts as the shared pre-router for every MoE layer. Still requires language labels for the LID-CTC objective -- another labeled-routing-variable precedent (frame-level language ID), not an unsupervised one.}
+}
+
+% ---------------------------------------------------------------------------
+% Audio quality assessment (Section 4.1's quality-stratification signal)
+% ---------------------------------------------------------------------------
+@inproceedings{nisqa,
+  title        = {{NISQA}: A Deep {CNN}-Self-Attention Model for Multidimensional Speech Quality Prediction with Crowdsourced Datasets},
+  author       = {Mittag, Gabriel and Naderi, Babak and Chehadi, Assmaa and M{\"o}ller, Sebastian},
+  year         = {2021},
+  booktitle    = {Interspeech 2021},
+  pages        = {2127--2131},
+  eprint       = {2104.09494},
+  archivePrefix= {arXiv},
+  note         = {The exact model this project's src/data/audio\_quality.py wraps for the non-intrusive quality score underlying Section 4.1's NISQA-tertile stratification. CNN + self-attention, trained on 78 crowdsourced datasets, outputs overall MOS plus Noisiness/Coloration/Discontinuity/Loudness sub-dimensions.}
+}
+
+@inproceedings{dnsmos,
+  title        = {{DNSMOS}: A Non-Intrusive Perceptual Objective Speech Quality Metric to Evaluate Noise Suppressors},
+  author       = {Reddy, Chandan K. A. and Gopal, Vishak and Cutler, Ross},
+  year         = {2021},
+  booktitle    = {ICASSP 2021},
+  pages        = {6493--6497},
+  note         = {The fallback/alternative quality metric documented alongside NISQA in docs/environment\_setup.md -- included here in case a future revision of this project switches primary quality scorer, so the citation is ready rather than needing another verification pass.}
+}
+
+% ---------------------------------------------------------------------------
+% Sparse Mixture-of-Experts routing and load-balancing (Section 4.5's origin)
+% ---------------------------------------------------------------------------
+@article{switch_transformer,
+  title        = {Switch Transformers: Scaling to Trillion Parameter Models with Simple and Efficient Sparsity},
+  author       = {Fedus, William and Zoph, Barret and Shazeer, Noam},
+  year         = {2022},
+  journal      = {Journal of Machine Learning Research},
+  volume       = {23},
+  number       = {120},
+  pages        = {1--39},
+  eprint       = {2101.03961},
+  archivePrefix= {arXiv},
+  note         = {Origin of the "Switch-Transformer-style" load-balancing auxiliary loss this project's Section 4.5 adapts: top-1 routing plus an auxiliary loss encouraging the fraction of tokens routed to each expert to match the average router probability for that expert, standard weight ~0.01 in the original NLP setting.}
+}
+
+% TO-VERIFY full author list before camera-ready
+@misc{omni_router,
+  title        = {Omni-Router: Sharing Routing Decisions in Sparse Mixture-of-Experts for Speech Recognition},
+  author       = {others},
+  year         = {2025},
+  eprint       = {2507.05724},
+  archivePrefix= {arXiv},
+  primaryClass = {eess.AS},
+  note         = {Directly relevant ASR-specific precedent for this project's exact load-balancing loss form: their Eq.\ 5 is structurally identical to this paper's load-balancing loss (Section~4.5) -- confirms the loss form is not merely borrowed from the NLP Switch-Transformer setting on faith but has an ASR-specific precedent using the identical functional form. They study SHARED routing decisions across MoE layers in a speech recognition Transformer; unlike this project, their routing variable is still learned from ASR loss alone (no acoustic-condition embedding, no unsupervised-vs-oracle comparison).}
+}
+
+% ---------------------------------------------------------------------------
+% IndicWav2Vec (the real target the CTC backbone stands in for)
+% ---------------------------------------------------------------------------
+@inproceedings{indicwav2vec,
+  title        = {Towards Building {ASR} Systems for the Next Billion Users},
+  author       = {Javed, Tahir and Doddapaneni, Sumanth and Raman, Abhigyan and Bhogale, Kaushal Santosh and Ramesh, Gowtham and Kunchukuttan, Anoop and Kumar, Pratyush and Khapra, Mitesh M.},
+  year         = {2022},
+  booktitle    = {Proceedings of the AAAI Conference on Artificial Intelligence},
+  volume       = {36},
+  pages        = {10813--10821},
+  eprint       = {2111.03945},
+  archivePrefix= {arXiv},
+  note         = {17,000h curated across 40 Indian languages, wav2vec-2.0-style pretraining, SOTA on 9 languages incl.\ very low-resource Sinhala/Nepali. The real target this project's Section 4.2 CTC-backbone stand-in (Wav2Vec2ConformerForCTC) is meant to eventually be replaced by, once a confirmed checkpoint is reachable -- see Section 7's limitations discussion.}
+}
+
+% ---------------------------------------------------------------------------
+% Foundational / stable citations (no fresh verification needed, well known)
+% ---------------------------------------------------------------------------
+@inproceedings{whisper,
+  title        = {Robust Speech Recognition via Large-Scale Weak Supervision},
+  author       = {Radford, Alec and Kim, Jong Wook and Xu, Tao and Brockman, Greg and McLeavey, Christine and Sutskever, Ilya},
+  year         = {2023},
+  booktitle    = {International Conference on Machine Learning (ICML)},
+  pages        = {28492--28518},
+  organization = {PMLR}
+}
+
+@inproceedings{lora,
+  title        = {{LoRA}: Low-Rank Adaptation of Large Language Models},
+  author       = {Hu, Edward J. and Shen, Yelong and Wallis, Phillip and Allen-Zhu, Zeyuan and Li, Yuanzhi and Wang, Shean and Wang, Lu and Chen, Weizhu},
+  year         = {2022},
+  booktitle    = {International Conference on Learning Representations (ICLR)}
+}
+
+@inproceedings{ctc_graves,
+  title        = {Connectionist Temporal Classification: Labelling Unsegmented Sequence Data with Recurrent Neural Networks},
+  author       = {Graves, Alex and Fern{\'a}ndez, Santiago and Gomez, Faustino and Schmidhuber, J{\"u}rgen},
+  year         = {2006},
+  booktitle    = {International Conference on Machine Learning (ICML)},
+  pages        = {369--376}
+}
+
+@misc{cpc_infonce,
+  title        = {Representation Learning with Contrastive Predictive Coding},
+  author       = {van den Oord, A{\"a}ron and Li, Yazhe and Vinyals, Oriol},
+  year         = {2018},
+  eprint       = {1807.03748},
+  archivePrefix= {arXiv},
+  primaryClass = {cs.LG},
+  note         = {Introduces the InfoNCE loss and the log(N) minus L\_N mutual-information lower bound this project's Appendix B derivation follows.}
+}
+
+% ---------------------------------------------------------------------------
+% PLACEHOLDER — entries to add in later steps (tracked here so nothing is
+% forgotten; remove each bullet once its BibTeX entry is added above):
+%   - Load-balancing / Switch-Transformer routing loss (Fedus et al. 2022)   [Step 19]
+%   - IndicConformer / IndicWav2Vec backbone paper                          [Step 13]
+%   - Variational Information Bottleneck (Alemi et al. 2017) if H5 direction
+%     is ever revisited for the appendix discussion                         [Step 44, optional]
+%   - jiwer / jitter on WER definition citation if venue expects one        [Step 26]
+% ---------------------------------------------------------------------------

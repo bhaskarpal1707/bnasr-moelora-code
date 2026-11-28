@@ -1,0 +1,299 @@
+% ============================================================================
+% lit_review.tex — literature survey lecture notes.
+% Distinct from paper/sections/02_related_work.tex: this document is allowed
+% to be pedagogical and expansive (explains *how* each method works, not just
+% *that* it exists) since it's a working reference, not submission prose.
+% Grows every step that introduces a new technique or comparison point.
+% Shares paper/refs.bib via symlink so citation keys never diverge.
+% ============================================================================
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{natbib}
+\bibliographystyle{plainnat}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\newcommand{\status}[1]{\textcolor{gray}{\small [#1]}}
+
+\title{Literature Survey Notes: Noise-Robust, Low-Resource ASR and \\
+Gated Mixture-of-LoRA-Experts Architectures}
+\author{Project working notes — Bengali ASR MoE-LoRA project}
+\date{Last updated: Step 46 (continued expansion per author request)}
+
+\begin{document}
+\maketitle
+
+\tableofcontents
+
+\section{Purpose of this document}
+Running notes accumulated while researching prior art for the project's
+architecture (Acoustic-Condition-Gated Mixture of LoRA Experts) and its data
+setting (real-world, unlabeled-noise Bengali speech). Organized by theme, not
+chronology. Each entry states: what the paper does, why it matters here, and
+what we're deliberately doing differently.
+
+\section{Theme 1: Bengali and low-resource Indic ASR resources}
+\label{sec:theme1}
+
+\subsection{OOD-Speech \citep{ood_speech}}
+Bengali.AI's out-of-distribution benchmark: 1177.94h of crowdsourced training
+speech, plus a 23.03h \emph{test} set manually collected and annotated from
+17 distinct sources (TV drama, audiobook, talk show, online class, Islamic
+sermons). Their explicit motivation is that Bengali's dialectal and prosodic
+diversity (their example: Islamic sermons use a markedly different tonality
+from ordinary speech) demands OOD robustness, not just in-distribution
+accuracy. \textbf{Relevance:} closest existing precedent for
+"genre-diverse test set built from disparate real sources" — but their
+training data is crowdsourced/read speech, and their test-set diversity axis
+is source/genre, not audio quality. Our corpus differs on both: training data
+is itself in-the-wild media speech, and our stratification axis is
+NISQA-based audio quality rather than genre (see \S\ref{sec:datadecision}).
+
+\subsection{Vistaar / IndicWhisper \citep{vistaar_indicwhisper}}
+\status{TO-VERIFY exact venue before citing in camera-ready}
+AI4Bharat's Whisper fine-tuned on the Vistaar training set; a 12-language
+Indic ASR benchmark suite including Bengali. Standard baseline to compare
+against in any Bengali ASR result table. \textbf{Relevance:} one of our
+planned zero-shot/fine-tuned comparison points (see project roadmap Phase 4).
+
+\subsection{IndicWav2Vec \citep{indicwav2vec}}
+AI4Bharat's wav2vec-2.0-style multilingual speech model: 17,000 hours
+curated across 40 Indian languages spanning education, news, technology,
+and finance domains, fine-tuned for downstream ASR on 9 languages with
+state-of-the-art results on MUCS, MSR, and OpenSLR benchmarks — including
+very low-resource languages like Sinhala and Nepali. Their own analysis
+finds that codebook vectors of similar-sounding phonemes are shared across
+languages and that attention heads tend toward small local windows, both
+interesting facts about multilingual Indic pretraining independent of our
+use of it. \textbf{Relevance:} this is the \emph{real} target our
+Conformer-CTC backbone (paper Section~4.2, Wav2Vec2ConformerForCTC) is a
+documented stand-in for — no confirmed, reachable IndicConformer/
+IndicWav2Vec checkpoint was available during this project's development,
+so every CTC-backbone result should be read as evidence about the
+architecture in general, not this specific pretrained model, until the
+real checkpoint is substituted (paper Section~7, Limitations).
+
+\subsection{MSR-86K \citep{msr86k}}
+86,300 hours across 15 languages, derived from public YouTube videos.
+Construction pipeline: CTC forced-realignment of subtitle timestamps
+(subtitle timestamps are often inaccurate even when present), filtering by
+alignment-confidence median, plus a language-ID filter to catch
+audio/subtitle language mismatches and non-speech segments.
+\textbf{Relevance:} direct template for how one would build a *cleaned*
+training corpus from noisy YouTube subtitles — this is the corpus-cleaning
+direction the project considered (project notes: "H3", noisy-label EM) before
+pivoting to the architectural direction reported in the paper. We keep this
+citation because \S\ref{sec:theme2} and the Limitations section still need to
+state, honestly, why that direction was set aside rather than pretending it
+was never considered.
+
+\subsection{Data decision this project made}
+\label{sec:datadecision}
+Two decisions, recorded here so they don't silently drift over the project's
+lifetime:
+\begin{itemize}
+  \item \textbf{No genre/domain labeling.} Manually tagging 34k clips by
+        genre (news / radio drama / comedy / TV-drama dub) was judged not
+        worth the effort. Where a discrete "domain" variable is still needed
+        (the oracle gating condition), YouTube \emph{channel identity} is
+        used instead — free metadata, not a subjective annotation.
+  \item \textbf{No explicit noise-category labeling.} We never attempt to
+        classify background noise into types (hiss / music / crowd /
+        etc.). A single continuous non-intrusive quality score (NISQA
+        \citep{nisqa}, \S\ref{sec:nisqa-note}) is the only audio-condition
+        signal used, and only for evaluation stratification, never as a
+        training label. DNSMOS \citep{dnsmos} is documented as a fallback
+        alternative quality metric in \texttt{docs/environment\_setup.md}
+        should a future revision need to switch scorers.
+\end{itemize}
+
+\section{Theme 2: Noise-robust and weakly-supervised ASR training}
+\label{sec:theme2}
+
+The project's earlier design phase worked out a full noisy-label EM
+formulation for training directly on unverified subtitles (treating each
+subtitle as a noisy observation of the true transcript, with a latent
+per-sample reliability variable estimated from CTC alignment confidence and
+a NISQA-based deconfounding term). That formulation is \emph{not} the
+architecture reported in this paper's Method section, but it is worth
+retaining here as related work this project's own earlier iteration produced,
+and it directly motivates why NISQA is retained as an evaluation-time
+stratification tool even though it is no longer part of a training loss.
+
+\subsection{Subtitle-as-prompt weakly supervised training \citep{subtitle_prompt_ws}}
+Reframes TV subtitles as context-rich \emph{prompts} fed to the decoder,
+rather than direct supervision targets — the model's own pseudo-transcripts
+become the actual training target, with a weighted attention mechanism
+emphasizing relevant subtitle tokens to guide iterative refinement. Directly
+motivated by the same observation this project's data rests on: subtitle
+timing and wording rarely match spoken audio verbatim, since human
+subtitlers optimize for reading speed and comprehension, not transcription
+fidelity. \textbf{Relevance:} a genuine alternative to both (a) this
+project's superseded EM-reliability-weighting direction and (b) simply
+training on raw subtitles as-is (what this paper's reported experiments
+actually do) — worth flagging explicitly as unexplored future work rather
+than silently ignoring the option.
+
+\section{Theme 3: Mixture-of-Experts and gated LoRA adaptation for ASR}
+\label{sec:theme3}
+This is the theme our architectural contribution sits inside. All four
+papers below insert LoRA (or LoRA-like) expert adapters into a pretrained
+ASR backbone and route between them with a learned gate — the difference
+between them, and between all of them and our proposal, is \emph{what the
+gate is conditioned on}.
+
+\begin{center}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Method & Gates on & Supervision & Backbone & Task \\
+\midrule
+SAML \citep{saml_speaker_moe} & speaker ID & labeled & Whisper/Conformer & personalization \\
+CAMEL \citep{camel_codeswitch_moe} & language ID & labeled (LD decoder) & E-Branchformer & code-switching \\
+LR-MoE \citep{lr_moe} & language ID (frame-level) & labeled (LID-CTC) & Transformer & multilingual/CS \\
+HDMoLE \citep{hdmole} & accent domain & labeled & HuBERT+Baichuan2 (LLM-ASR) & multi-accent \\
+\textbf{Ours} & \textbf{acoustic condition} & \textbf{unsupervised} & Whisper / IndicConformer & noise robustness \\
+\bottomrule
+\end{tabular}%
+}
+\end{center}
+
+\subsection{SAML \citep{saml_speaker_moe}}
+Speaker Adaptive Mixture of LoRA Experts. 10 LoRA experts (rank 1 for
+Whisper, rank 4 for Conformer-based AED), router and experts trained
+jointly, applied to \emph{quantized} models for on-device personalization.
+Reports 29.1\% (Whisper) / 31.1\% (Conformer) relative WER reduction versus
+the full-precision, non-personalized baseline, at a claimed 7$\times$ model
+size reduction. \textbf{This is our closest architectural precedent} — our
+gated-LoRA-layer formulation (paper Section~4.4) follows the same soft-gate
+$+$ LoRA-expert-sum structure. The entire contribution gap is: SAML's gate
+input is a known speaker ID; ours is an unsupervised acoustic-condition
+embedding with no ground-truth category available anywhere in training.
+
+\subsection{CAMEL \citep{camel_codeswitch_moe}}
+For Mandarin-English code-switching. Not exactly "LoRA experts" in the strict
+PEFT sense — it's an MoE-Adapter architecture on an E-Branchformer backbone,
+with language-wise CTC guiding expert specialization and a
+cross-attention-based fusion of language-specific representations, plus a
+language-diarization (LD) decoder providing an explicit language-bias signal
+into the text embeddings. SOTA on SEAME / ASRU200 / ASRU700+LibriSpeech460.
+\textbf{Relevance:} another labeled-routing-variable precedent (language, not
+speaker); useful for the Related Work positioning table, but architecturally
+more distant from our LoRA-specific design than SAML.
+
+\subsection{HDMoLE \citep{hdmole}}
+Hierarchical routing + dynamic thresholds, explicitly designed to avoid
+catastrophic forgetting across accent domains when fine-tuning an LLM-based
+ASR model (HuBERT encoder + Baichuan2 LLM decoder), generalizable to any
+linear layer. \textbf{Relevance:} the "avoid catastrophic forgetting across
+domains" framing is worth reusing when we motivate \emph{why} MoE-style
+routing (rather than a single adapter) is the right structure for a corpus
+that spans multiple implicit acoustic domains without ever labeling them.
+
+\subsection{LR-MoE \citep{lr_moe}}
+Language-Routing Mixture of Experts: routes at the \emph{frame} level
+rather than per-utterance, via a weight-shared frame-wise language-
+identification (LID) network jointly trained as the shared pre-router for
+every MoE layer, using an LID-CTC loss to obtain frame-level language
+labels from utterance-level text labels (a token-to-frame alignment
+problem in its own right). \textbf{Relevance:} the finest-grained labeled-
+routing precedent in this survey — even at the frame level, LR-MoE still
+requires a real language label to construct its LID-CTC training signal,
+reinforcing that our unsupervised acoustic-condition axis (Section 4.3 of
+the paper) is a genuinely different category of routing variable, not
+merely a finer-grained version of an existing one.
+
+\section{Theme 5: Sparse Mixture-of-Experts routing and load balancing}
+\label{sec:theme5}
+Grounds Section~4.5's load-balancing auxiliary loss — not an ad hoc
+penalty, but a specific, well-precedented functional form.
+
+\subsection{Switch Transformer \citep{switch_transformer}}
+The origin of the load-balancing auxiliary-loss form this project adapts:
+top-1 ("switch") routing plus an auxiliary loss that multiplies, per
+expert, the fraction of tokens actually routed there by the router's mean
+predicted probability for that expert, summed and scaled by the number of
+experts — encouraging both quantities toward $1/K$ simultaneously.
+Originally an NLP result (up to trillion-parameter language models via
+sparse activation); Section~4.5 of the paper adapts the identical
+functional form to a per-utterance (not per-token) ASR routing decision.
+
+\subsection{Omni-Router \citep{omni_router}}
+An ASR-specific application of essentially the same load-balancing loss
+form (their Eq.~5, $\mathcal{L}_{\text{load}} = N\sum_j f_j \rho_j$),
+studying \emph{shared routing decisions across MoE layers} in a speech
+recognition Transformer. \textbf{Relevance:} confirms the loss form
+Section~4.5 uses has a direct ASR precedent, not only an NLP one borrowed
+on faith — though their routing variable is still learned purely from the
+ASR loss itself (no separate acoustic-condition embedding, no gate-vs-
+oracle capacity-matched comparison), leaving the "route on what, exactly"
+question open in a way our design addresses directly.
+
+\section{Theme 6: Audio quality assessment}
+\label{sec:theme6}
+Grounds Section~4.1's NISQA-based quality stratification with the actual
+underlying models, rather than treating "NISQA" as an unexplained black box.
+
+\subsection{NISQA \citep{nisqa}}
+A CNN + self-attention non-intrusive (reference-free) speech quality
+model, trained on 78 crowdsourced datasets, predicting overall MOS plus
+four quality sub-dimensions (Noisiness, Coloration, Discontinuity,
+Loudness). "Non-intrusive" is the property that makes it usable here at
+all: it needs only the degraded signal, never a clean reference — exactly
+the situation for real YouTube-sourced audio, where no clean reference
+exists or ever did.
+
+\subsection{DNSMOS \citep{dnsmos}}
+A comparable non-intrusive perceptual quality metric, originally developed
+to evaluate noise-suppression systems. Documented in
+\texttt{docs/environment\_setup.md} as a fallback/alternative quality scorer
+alongside NISQA — not currently the primary metric used, but the citation
+is prepared in case a future revision needs to switch.
+
+\section{Theme 4: Noise-invariant representation learning}
+\label{sec:theme4}
+Motivates the contrastive variant of our acoustic-condition embedding,
+$\phi^{\text{ctr}}$ (paper Section~4.3).
+
+\subsection{Wav2vec-Switch \citep{wav2vec_switch}}
+\status{TO-VERIFY exact venue/page before camera-ready}
+Feeds original/noisy pairs of the same utterance through the network
+jointly, using each view as a contrastive prediction target for the other.
+\textbf{Relevance:} structurally close to our same-clip-crop InfoNCE design,
+except we use naturally-occurring noise variation across a real corpus
+rather than synthetically-injected noise, and our positive pairs are
+different \emph{temporal crops} of the same clip rather than
+clean/noise-augmented copies of the same audio.
+
+\subsection{Invariant Representation Learning (IRL) \citep{irl_noise_invariant}}
+\status{TO-VERIFY exact venue/page before camera-ready}
+Penalizes representation mismatch, at chosen encoder layers, between a clean
+utterance and its noised counterpart. \textbf{Relevance:} the layer-choice
+question ("which encoder layer should the invariance penalty / condition
+embedding be read from") is directly relevant to our $\phi^{\text{pool}}$
+design decision (early layers carry more channel/acoustic information than
+late layers, which trend toward phonetic content) — see project design notes
+and paper Section~4.3.
+
+\section{Open questions carried into the Method section}
+\label{sec:nisqa-note}
+\begin{itemize}
+  \item Whether $\phi^{\text{pool}}$ (free, no extra training) captures
+        enough acoustic-condition signal on its own, or whether the
+        contrastive $\phi^{\text{ctr}}$ meaningfully improves router quality
+        — resolved empirically in Phase 4, not here.
+  \item Whether frequency-ranked channel bucketing for the oracle condition
+        (Section~4.7 of the paper) introduces enough "other"-bucket impurity
+        to weaken the oracle as a ceiling — a limitation to state plainly,
+        not to paper over.
+  \item NISQA's exact role is deliberately narrow: an evaluation-time
+        stratification variable, not a training signal, not a noise-type
+        label, not a genre proxy. Keep it that way going forward.
+\end{itemize}
+
+\bibliography{refs}
+
+\end{document}

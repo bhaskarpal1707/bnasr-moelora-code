@@ -1,0 +1,53 @@
+# Core ML stack. Pin exact versions once the training environment is finalized
+# on the target 20GB-VRAM machine (see docs/compute_budget.md) — the ranges
+# below are known-compatible as of project start and should be treated as a
+# starting point, not a frozen lockfile.
+
+# --- Deep learning ---
+# CORRECTION (Step 11): pip's resolver actually installed torch==2.2.1 in
+# this project's sandbox (pulled in as a dependency of `nisqa`, Step 9) --
+# below the >=2.3 floor originally written here with no empirical basis.
+# All of Steps 11-15's model code (Whisper/CTC backbone wrappers, phi^pool,
+# phi^ctr) is now actually verified working against 2.2.1. Widened the floor
+# to match reality rather than leave an unverified, contradicted range.
+torch>=2.2,<2.5
+torchaudio>=2.2,<2.5
+transformers>=4.44,<4.50   # 4.49.0 verified working in this project's sandbox
+accelerate>=0.33
+peft>=0.12          # LoRA adapters (used from Step ~21 onward for the gated-MoE layer)
+safetensors>=0.4
+
+# --- Audio I/O and features ---
+librosa>=0.10
+soundfile>=0.12
+resampy>=0.4
+
+# --- Evaluation ---
+jiwer>=3.0           # WER / CER computation (Section 4.8 of the paper)
+scikit-learn>=1.4    # NMI / adjusted Rand index for the router diagnostic (Section 4.8)
+
+# --- Data handling ---
+pandas>=2.2
+numpy>=1.26,<2.0     # capped <2.0 for compatibility with some audio libs; revisit later
+pyyaml>=6.0
+tqdm>=4.66
+
+# --- Experiment tracking (pick one; both listed, comment out the unused one) ---
+tensorboard>=2.17
+# wandb>=0.17
+
+# --- Testing / dev tooling ---
+pytest>=8.0
+pytest-cov>=5.0
+ruff>=0.5             # linter, run via `make lint`
+
+# --- Non-intrusive audio quality scoring ---
+# CORRECTION (Step 9): the Step-1 note here claiming NISQA has no reliable
+# pip package was wrong -- verified in this step that `pip install nisqa`
+# installs cleanly (nisqa==2.0.post2 as of this writing) and exposes
+# nisqa.NISQA_model.nisqaModel. It pulls in torch as a dependency (CUDA
+# build) if not already present. Pretrained WEIGHTS are still not on PyPI
+# and must be fetched separately from the official repo -- see
+# docs/environment_setup.md, "NISQA setup".
+nisqa>=2.0.post2
+onnxruntime>=1.18   # kept for the optional DNSMOS fallback path documented in docs/environment_setup.md

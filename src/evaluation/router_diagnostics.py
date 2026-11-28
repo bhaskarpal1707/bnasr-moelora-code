@@ -1,0 +1,141 @@
+"""
+Router diagnostic -- Section 4.9's H_c: does the unsupervised router's
+cluster assignment carry real information about channel identity / audio
+quality tertile, or could an equally-"good"-looking NMI value have arisen
+by chance from a router that learned nothing meaningful?
+
+NMI alone cannot answer that -- NMI is bounded in [0, 1] and a small value
+might still be "significant" for a large sample, while sklearn's NMI has no
+built-in null-hypothesis test. The permutation test here builds that null
+distribution explicitly: repeatedly break the true correspondence between
+router assignments and the reference labels (by shuffling one of the two),
+recompute NMI each time, and see where the OBSERVED (unshuffled) NMI falls
+relative to that null distribution.
+"""
+from __future__ import annotations
+
+import dataclasses
+from typing import Sequence
+
+import numpy as np
+from sklearn.metrics import adjusted_rand_score, normalized_mutual_info_score
+
+
+def compute_nmi(router_assignments: Sequence, reference_labels: Sequence) -> float:
+    """Normalized mutual information between the router's hard cluster
+    assignment (argmax of g(x), Section 4.9) and a reference categorical
+    variable (true channel ID, or NISQA tertile). Symmetric, bounded [0,1].
+    """
+    if len(router_assignments) != len(reference_labels):
+        raise ValueError(
+            f"router_assignments ({len(router_assignments)}) and reference_labels "
+            f"({len(reference_labels)}) must be the same length"
+        )
+    return normalized_mutual_info_score(reference_labels, router_assignments)
+
+
+def compute_ari(router_assignments: Sequence, reference_labels: Sequence) -> float:
+    """Adjusted Rand Index -- a complementary clustering-agreement metric
+    to NMI, included since Section 4.8 names both as candidate diagnostics.
+    Unlike NMI, ARI is corrected for chance by construction (expected value
+    ~0 for random labelings), which makes it a useful cross-check against
+    the permutation test's null distribution below.
+    """
+    if len(router_assignments) != len(reference_labels):
+        raise ValueError("router_assignments and reference_labels must be the same length")
+    return adjusted_rand_score(reference_labels, router_assignments)
+
+
+@dataclasses.dataclass
+class PermutationTestResult:
+    observed_nmi: float
+    p_value: float
+    null_mean: float
+    null_std: float
+    n_permutations: int
+
+
+def permutation_test_nmi(
+    router_assignments: Sequence,
+    reference_labels: Sequence,
+    *,
+    n_permutations: int = 1000,
+    seed: int = 42,
+) -> PermutationTestResult:
+    """H_c's actual test: is compute_nmi(router_assignments, reference_labels)
+    significantly greater than what a RANDOM K-way assignment would achieve
+    by chance against the same reference_labels?
+
+    Null distribution: repeatedly shuffle reference_labels (breaking any
+    true correspondence while preserving its marginal distribution/class
+    balance) and recompute NMI each time. p-value = fraction of null NMI
+    values >= the observed NMI, with the standard +1/+1 add-one correction
+    so p is never reported as exactly 0 regardless of n_permutations.
+    """
+    router_assignments = np.asarray(router_assignments)
+    reference_labels = np.asarray(reference_labels)
+    observed = compute_nmi(router_assignments, reference_labels)
+
+    rng = np.random.default_rng(seed)
+    null_values = np.empty(n_permutations)
+    for i in range(n_permutations):
+        shuffled = rng.permutation(reference_labels)
+        null_values[i] = normalized_mutual_info_score(shuffled, router_assignments)
+
+    n_at_least_as_extreme = int(np.sum(null_values >= observed))
+    p_value = (n_at_least_as_extreme + 1) / (n_permutations + 1)
+
+    return PermutationTestResult(
+        observed_nmi=float(observed),
+        p_value=float(p_value),
+        null_mean=float(null_values.mean()),
+        null_std=float(null_values.std()),
+        n_permutations=n_permutations,
+    )
+
+
+def to_latex_router_diagnostic_table(rows: list[dict]) -> str:
+    """rows: list of dicts with keys backbone, gating_condition, reference
+    (e.g. "channel" or "nisqa_tertile"), and a PermutationTestResult
+    (or plain dict with the same fields) -- one row per
+    (backbone, condition, reference) combination checked for H_c.
+    """
+    def _escape(s: str) -> str:
+        # see results_ingestion.py::_latex_escape for why this exists --
+        # gating_condition values like "phi_pool" contain a literal
+        # underscore, invalid outside math mode.
+        for char, escaped in {"_": r"\_", "%": r"\%", "&": r"\&", "#": r"\#"}.items():
+            s = s.replace(char, escaped)
+        return s
+
+    lines = [
+        r"\begin{table}[t]",
+        r"\centering",
+        r"\caption{H$_c$: router diagnostic. NMI between the router's hard "
+        r"cluster assignment and each reference variable, with a "
+        r"permutation-test $p$-value against the null of no association. "
+        r"\todo{Auto-generated by "
+        r"src/evaluation/router\_diagnostics.py -- regenerate from real "
+        r"router assignments once Phase 4 training completes.}}",
+        r"\label{tab:h_c}",
+        r"\begin{tabular}{@{}lllrr@{}}",
+        r"\toprule",
+        r"Backbone & Condition & Reference & NMI & $p$-value \\",
+        r"\midrule",
+    ]
+    for row in rows:
+        result = row["result"]
+        observed = result.observed_nmi if hasattr(result, "observed_nmi") else result["observed_nmi"]
+        p_value = result.p_value if hasattr(result, "p_value") else result["p_value"]
+        sig = "$^{*}$" if p_value < 0.05 else ""
+        lines.append(
+            f"{_escape(row['backbone'])} & {_escape(row['gating_condition'])} & {_escape(row['reference'])} & "
+            f"{observed:.3f}{sig} & {p_value:.4f} \\\\"
+        )
+    lines += [
+        r"\bottomrule",
+        r"\end{tabular}",
+        r"\vspace{2pt}\\ {\small $^{*}p<0.05$}",
+        r"\end{table}",
+    ]
+    return "\n".join(lines)

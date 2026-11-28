@@ -1,0 +1,71 @@
+backbone: whisper
+gating_condition: phi_ctr
+seed: 42
+K: 4
+lora_rank: 8
+lora_alpha: 1.0
+target_layer_indices: null
+tau0: 1.0
+tau_min: 0.3 #0.05
+T_anneal: 5000 #1000
+anneal_mode: exp
+top_m: null
+lambda_balance: 0.1 #0.01
+phi_ctr_crop_len: 100
+phi_ctr_embedding_dim: 64
+phi_ctr_pretrain_epochs: 5
+phi_ctr_checkpoint_path: null
+learning_rate: 0.0001
+batch_size: 8
+max_steps: 10000
+gradient_checkpointing: true
+mixed_precision: bf16
+manifest_path: data/manifest_final.csv
+checkpoint_dir: results/structured_checkpoints/whisper_phi_ctr_K4_r8_seed42_v2/bs8_mbs1
+
+
+
+# --------------------------
+
+# structured_logs path: /home/ujjwal/bnasr-moelora/results/structured_logs/whisper_phi_ctr_K4_r8_seed42_v2/bs8_mbs1
+# structured_checkpoints path: /home/ujjwal/bnasr-moelora/results/structured_checkpoints/whisper_phi_ctr_K4_r8_seed42_v2/bs8_mbs1
+
+# --------------------------
+
+# nohup python3 -u scripts/launch_training.py \
+#     --config configs/grid/whisper_phi_ctr_K4_r8_seed42_v2.yaml \
+#     --micro-batch-size 1 \
+#     > /home/ujjwal/bnasr-moelora/nohub_records/phi_ctr_K4_r8_v2/bs8_mbs1/train_run_phi_ctr_K4_r8_seed42_bs8_mbs1_v2.log 2>&1 &
+# echo "PID: $!"
+
+
+# ---------------------------
+
+# nohup bash -c '
+# START_TIME=$(date "+%Y-%m-%d %H:%M:%S")
+# START_SECONDS=$SECONDS
+
+# echo "=========================================="
+# echo "TRAINING STARTED"
+# echo "Start Time : $START_TIME"
+# echo "=========================================="
+
+# python3 -u scripts/launch_training.py \
+#     --config configs/grid/whisper_phi_ctr_K4_r8_seed42_v2.yaml \
+#     --micro-batch-size 1
+
+# EXIT_CODE=$?
+
+# END_TIME=$(date "+%Y-%m-%d %H:%M:%S")
+# TOTAL_SECONDS=$((SECONDS - START_SECONDS))
+
+# echo ""
+# echo "=========================================="
+# echo "TRAINING COMPLETED"
+# echo "End Time   : $END_TIME"
+# echo "Exit Code  : $EXIT_CODE"
+# echo "Total Time : $((TOTAL_SECONDS / 3600))h $(((TOTAL_SECONDS % 3600) / 60))m $((TOTAL_SECONDS % 60))s"
+# echo "=========================================="
+# ' > /home/ujjwal/bnasr-moelora/nohub_records/phi_ctr_K4_r8_v2/bs8_mbs1/train_run_phi_ctr_K4_r8_seed42_bs8_mbs1_v2.log 2>&1 &
+
+# echo "PID: $!"
